@@ -100,12 +100,6 @@
   .toolbar button{background:var(--paper);border:1px solid var(--line);padding:8px 14px;border-radius:5px;
         cursor:pointer;font-family:'Newsreader',serif;font-size:14px}
   .toolbar button:hover{border-color:var(--accent)}
-  /* .toolbar button (above) ties button.act on specificity and loses on source
-     order, which silently strips the Download button's accent background except
-     on :hover. This re-asserts it with higher specificity so it's always lit. */
-  .toolbar button.act{background:var(--accent);color:#fff;border:none}
-  .toolbar button.act:hover{background:var(--accent-deep)}
-  .toolbar button.act:disabled{background:var(--line);color:var(--ink);cursor:not-allowed}
   .hint{font-size:13px;color:var(--muted);font-style:italic;margin-top:8px}
   .pager{display:flex;gap:8px;align-items:center;font-size:14px}
   footer{margin-top:60px;text-align:center;color:var(--muted);font-size:13px;font-style:italic}
@@ -155,3 +149,14 @@
   .blogcard p{font-size:15.5px;line-height:1.6;color:var(--ink);margin-bottom:8px}
   .blogcard .post-meta{margin-bottom:10px}
   .bloglist-coming{font-style:italic;color:var(--muted);text-align:center;margin:24px 0}
+
+  /* ---- fix-pdf-typos editor ---- */
+  .preflight{background:#fff4e8;border:1px solid var(--accent);border-left:4px solid var(--accent);padding:14px 18px;margin:16px 0;border-radius:6px;font-size:15px;line-height:1.55}
+  .preflight b{color:var(--accent)}
+  .preflight a{color:var(--accent);font-weight:600}
+  .editcount{color:var(--accent);font-style:italic;font-size:14px;margin:6px 0 10px}
+  .fix-stage{position:relative;border:1px solid var(--line);background:#fff;margin-top:12px;display:inline-block;max-width:100%;overflow:auto}
+  #fix-canvas{display:block}
+  #fix-overlay{position:absolute;top:0;left:0;pointer-events:auto}
+  .fix-item{transition:background 0.15s}
+  .fix-item:hover{background:rgba(200,67,31,0.1);outline:1px dashed rgba(200,67,31,0.5)}
