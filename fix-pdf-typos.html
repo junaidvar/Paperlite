@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fix PDF Typos Online Free — Edit Text in PDFs | PaperLite</title>
+<meta name="description" content="Fix typos and edit text in PDFs online for free. Works for English, Spanish, French, German, Italian and other Latin-script PDFs from Word or Google Docs. No upload — your file stays in your browser.">
+<link rel="canonical" href="https://paperlitepdf.com/fix-pdf-typos.html">
+<link rel="alternate" hreflang="en" href="https://paperlitepdf.com/fix-pdf-typos.html">
+<link rel="alternate" hreflang="x-default" href="https://paperlitepdf.com/fix-pdf-typos.html">
+<meta property="og:title" content="Fix PDF Typos Online Free — Edit Text in PDFs">
+<meta property="og:description" content="Fix typos directly in PDFs online. Latin-script Word/Google Docs PDFs. No upload — runs entirely in your browser.">
+<meta property="og:type" content="website">
+<meta name="robots" content="index,follow">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Fix PDF Typos",
+"applicationCategory":"UtilitiesApplication","operatingSystem":"Any (browser-based)",
+"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},
+"description":"Fix typos and small text corrections in PDFs online for free."}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <nav class="topnav">
+    <a href="index.html" class="logo"><span class="dot"></span>PaperLite</a>
+    <div class="links">
+      <a href="fill-pdf-form.html">Fill Form</a>
+      <a href="sign-pdf-online.html">Sign PDF</a>
+      <a href="fix-pdf-typos.html">Fix Typos</a>
+      <a href="merge-pdf.html">Merge</a>
+      <a href="split-pdf.html">Split</a>
+      <a href="images-to-pdf.html">Images&rarr;PDF</a>
+      <a href="word-to-pdf.html">Word&rarr;PDF</a>
+      <a href="epub-to-pdf.html">EPUB&rarr;PDF</a>
+      <a href="remove-pdf-password.html">Remove Password</a>
+      <a href="rotate-pdf.html">Rotate</a>
+      <a href="blog/index.html">Blog</a>
+    </div>
+    <span id="langSwitcher"></span>
+  </nav>
+
+  <header class="toolhead">
+    <h1>Fix PDF Typos Online</h1>
+    <p class="lede">Fix a wrong word, a bad date, or a small mistake directly in a PDF &mdash; no printing, no re-exporting from Word. Works for Latin-script PDFs (English, Spanish, French, German, Italian, Portuguese and similar) created from Word, Google Docs or LibreOffice. The file never leaves your browser.</p>
+    <div class="privacy">&#128274; <b>Your file never leaves your device.</b> All processing runs locally in your browser.</div>
+  </header>
+
+  <div class="panel active toolpanel">
+  <div class="toolinner">
+    <div class="drop" id="d-fix" onclick="document.getElementById('f-fix').click()">
+      <p><b>Click to choose a PDF</b> or drop it here</p>
+    </div>
+    <input type="file" id="f-fix" accept="application/pdf">
+
+    <div id="fix-preflight" class="preflight" style="display:none"></div>
+
+    <div id="fix-editor" style="display:none">
+      <div class="toolbar">
+        <button onclick="fixChangePage(-1)">&lsaquo; Prev</button>
+        <span id="fix-pageinfo">Page 1 / 1</span>
+        <button onclick="fixChangePage(1)">Next &rsaquo;</button>
+        <button class="act" style="margin-left:auto" onclick="fixDownload()">Download Fixed PDF</button>
+      </div>
+      <p class="hint">Click any word or line on the PDF to edit it. Press Enter to confirm, Escape to cancel. Edited regions are highlighted. When done, download the fixed PDF.</p>
+      <div id="fix-editcount" class="editcount"></div>
+      <div class="fix-stage">
+        <canvas id="fix-canvas"></canvas>
+        <div id="fix-overlay"></div>
+      </div>
+    </div>
+    <div class="status" id="s-fix"></div>
+  </div>
+  </div>
+
+  <section class="explain">
+    <h2>About this tool</h2>
+    <p>This is a focused typo-fixer, not a full PDF editor. It is designed for small text corrections &mdash; fixing a typo in a letter, changing a date on a cover letter, correcting a wrong word in a CV. It works best for PDFs created from modern word processors (Word, Google Docs, LibreOffice Writer) in Latin-script languages. The tool genuinely rewrites the text inside the PDF &mdash; the original text is removed from the file, not just visually covered. It handles both common PDF text encodings, including the TJ-with-kerning operator pattern used by Microsoft Word and Adobe exports.</p>
+
+    <h2>How to fix a typo in a PDF</h2>
+    <ol class="steps">
+      <li>Load your PDF by clicking the drop area or dragging the file in.</li>
+      <li>The tool checks the PDF and either opens the editor or tells you if the PDF is outside its supported scope.</li>
+      <li>Click any word or line on the page. An edit box appears over it with the current text.</li>
+      <li>Type your correction. Press Enter to confirm, Escape to cancel.</li>
+      <li>Move between pages with Prev and Next. Edited regions are highlighted.</li>
+      <li>Click "Download Fixed PDF" when done. Open the file to verify the corrections look right before sending it anywhere.</li>
+    </ol>
+
+    <h2>Is it really private?</h2>
+    <p>Yes. The PDF is read into your browser's memory on your own device and the edited copy is handed straight back to you as a download. We never receive, see, store or transmit the file. Closing or refreshing the page clears it from memory.</p>
+
+    <h2>What this tool can &mdash; and can't &mdash; do</h2>
+    <p><b>Works well for:</b> Small text corrections (typos, name changes, date fixes) in PDFs created from Word, Google Docs or LibreOffice, in Latin-script languages (English, Spanish, French, German, Italian, Portuguese, Dutch, Polish, Czech, Hungarian, Romanian, Turkish, Vietnamese, Indonesian and similar).</p>
+    <p><b>Does not work for:</b></p>
+    <ul>
+      <li><b>Scanned PDFs or image-based PDFs</b> &mdash; if the text is actually a picture of text, there's nothing editable to change. The tool detects this and tells you.</li>
+      <li><b>Non-Latin scripts</b> (Hindi, Tamil, Arabic, Chinese, Japanese, Korean, Thai, etc.) &mdash; Phase 1 supports Latin-script languages only. For Indian-language or other non-Latin PDFs, use the <a href="word-to-pdf.html">Word to PDF</a> workflow in reverse (via a desktop app or a dedicated PDF-to-Word tool) until Phase 2 adds broader script support.</li>
+      <li><b>Significantly longer replacement text</b> &mdash; if your correction is much longer than the original, it may overflow or push surrounding content. The tool warns you when this is likely.</li>
+      <li><b>Custom-font PDFs</b> &mdash; if the PDF uses an unusual font that can't be preserved for the edit, the replacement text may look visibly different.</li>
+    </ul>
+    <p><b>For deeper edits</b> &mdash; rewriting paragraphs, changing images, reflowing layout &mdash; a desktop PDF editor (Adobe Acrobat, Wondershare PDFelement, LibreOffice Draw) or the <a href="word-to-pdf.html">Word to PDF</a> round-trip through Word is a better fit.</p>
+
+    <h2>Frequently asked questions</h2>
+    <h3>Is my PDF uploaded?</h3>
+    <p>No. The file is loaded into your browser's memory on your own device, the edits are applied there, and the fixed copy is handed back to you as a download. Nothing is transmitted to any server.</p>
+    <h3>Is the original typo actually removed from the file?</h3>
+    <p>Yes. The tool rewrites the PDF's internal content stream &mdash; the drawing instructions inside the file &mdash; so the original text is genuinely replaced, not just visually covered. If someone later copies text from the PDF or runs text extraction on it, they'll get the corrected version, not the original.</p>
+    <h3>Why only Latin-script PDFs for now?</h3>
+    <p>Browser-based PDF editing for non-Latin scripts (Hindi, Tamil, Arabic, Chinese, etc.) requires text shaping engines that produce visibly wrong output without proper integration. Rather than ship a feature that breaks for exactly those users, Phase 1 of this tool honestly supports only what it can do well. Phase 2 will expand the script coverage.</p>
+    <h3>What if my PDF is scanned?</h3>
+    <p>A scanned PDF is really an image of text, not editable text. This tool can't edit it directly. You'd need to run OCR first to convert the image into real text, then edit. For now, your best route is to use a desktop OCR tool or an online OCR service (knowing it will involve uploading).</p>
+    <h3>What if my correction is longer than the original text?</h3>
+    <p>The tool warns you when the replacement is significantly longer. You can continue if you're happy for text to shift, or shorten your edit. For substantial rewrites, converting to Word (via a PDF-to-Word tool), editing, and saving back as PDF is a better workflow.</p>
+    <h3>Will the PDF look exactly the same after editing?</h3>
+    <p>For simple edits in PDFs with standard fonts, yes. Where the original PDF uses a custom font the browser can't fully substitute, the replacement text may look slightly different from the surrounding text. Open the downloaded PDF to verify before sending it anywhere.</p>
+
+    <h2>More free PDF tools</h2>
+    <p>Only need to add new text to a PDF rather than change existing text? Use <a href="fill-pdf-form.html">Fill a PDF Form</a>. Need to sign a PDF? <a href="sign-pdf-online.html">Sign a PDF Online</a>. Converting from Word? <a href="word-to-pdf.html">Word to PDF</a>.</p>
+  </section>
+
+  <footer>
+    Your files are processed entirely in your browser and never uploaded.<br>
+    <a href="legal.html#terms">Terms</a> &middot; <a href="legal.html#privacy">Privacy</a> &middot;
+    <a href="legal.html#disclaimer">Disclaimer</a> &middot; Built with pdf-lib (MIT) &amp; pdf.js (Apache 2.0) &middot; A FishyBiz project
+  </footer>
+</div>
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+</body>
+</html>
