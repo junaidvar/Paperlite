@@ -593,6 +593,7 @@ async function doEpubToPdf(){
 let fixSrcBytes=null, fixPdfDoc=null, fixTotalPages=0, fixCurPage=1;
 let fixTextItems=[];      // extracted {str, x, y, w, h, fontSize, idx} per page
 let fixEditedCount=0;
+let fixPending=[];       // pending edits across all pages: {page, idx, occ, target, replacement, shown, done}
 
 // --- helpers ---
 function _hex(s){let o='';for(let i=0;i<s.length;i++)o+=s.charCodeAt(i).toString(16).padStart(2,'0');return o.toUpperCase();}
@@ -670,6 +671,7 @@ dnd('d-fix','f-fix',async fs=>{
     fixTotalPages=fixPdfDoc.numPages;
     fixCurPage=1;
     fixEditedCount=0;
+    fixPending=[];
 
     // Pre-flight: scan the first page for red flags
     const check=await _preflightCheck();
@@ -705,6 +707,22 @@ async function _preflightCheck(){
     return {supported:false,reason:
       'This PDF appears to be scanned or image-based — no editable text was found. '+
       'Editing scanned PDFs requires OCR, which is not available in this tool.'};
+  }
+  // Scanned page with an invisible OCR text layer: changing the hidden text cannot change the printed page
+  if(pdfjsLib.OPS){
+    const ops=await p.getOperatorList();
+    let hiddenText=false, images=false;
+    for(let i=0;i<ops.fnArray.length;i++){
+      const f=ops.fnArray[i], a=ops.argsArray[i];
+      if(f===pdfjsLib.OPS.setTextRenderingMode && a && a[0]===3)hiddenText=true;
+      if(f===pdfjsLib.OPS.paintImageXObject || f===pdfjsLib.OPS.paintInlineImageXObject)images=true;
+    }
+    if(hiddenText && images){
+      return {supported:false,reason:
+        'This PDF is a scan: the words you see are part of the page picture, and the editable text is a hidden layer behind it. '+
+        'Changing the hidden text would not change what is printed, so this editor cannot make a visible correction. '+
+        'Re-export or re-scan the corrected original instead.'};
+    }
   }
   // Non-Latin detection: look for characters outside basic Latin + common European diacritics
   const nonLatinRe=/[֐-׿؀-ۿऀ-ॿঀ-৿਀-੿઀-૿଀-୿஀-௿ఀ-౿ಀ-೿ഀ-ൿ฀-๿　-鿿가-힯]/;
@@ -744,6 +762,8 @@ async function fixRenderPage(){
     span.style.cssText=`position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${fontH*1.2}px;cursor:text`;
     span.title='Click to edit';
     span.dataset.idx=idx;
+    const pend=_fixPendingFor(fixCurPage,idx);
+    if(pend)_fixMarkSpan(span,true,`"${pend.target}" → "${pend.shown}"`);
     span.addEventListener('click',()=>_fixOpenEditor(idx));
     overlay.appendChild(span);
   });
@@ -757,7 +777,21 @@ function fixChangePage(d){
   fixRenderPage();
 }
 
-function _fixOpenEditor(idx){
+function _fixPendingFor(page,idx){return fixPending.find(e=>e.page===page&&e.idx===idx);}
+
+function _fixMarkSpan(el,on,txt){
+  if(on){
+    el.style.background='rgba(200,67,31,0.08)';
+    el.style.outline='1px dashed #c8431f';
+    el.title='Changed: '+txt;
+  }else{
+    el.style.background='';
+    el.style.outline='';
+    el.title='Click to edit';
+  }
+}
+
+function _fixOpenEditor(idx,preset){
   const item=fixTextItems[idx];
   if(!item)return;
   const el=document.querySelector(`.fix-item[data-idx="${idx}"]`);
@@ -766,7 +800,7 @@ function _fixOpenEditor(idx){
 
   const input=document.createElement('input');
   input.type='text';
-  input.value=item.str;
+  input.value=(preset!==undefined)?preset:item.str;
   input.style.cssText=`width:100%;height:100%;border:2px solid #c8431f;background:#fffdf7;font-size:${item.h}px;padding:0 2px;box-sizing:border-box;font-family:inherit`;
   el.appendChild(input);
   input.focus();input.select();
@@ -774,67 +808,113 @@ function _fixOpenEditor(idx){
   const commit=()=>{
     const newText=input.value;
     el.innerHTML='';
-    if(newText===item.str||!newText){return;}        // no change
-
-    // Phase 2: reject replacement text with characters that can't round-trip
-    // through standard PDF fonts (Cyrillic, Greek, Indic, CJK, Arabic, symbols)
+    const prev=_fixPendingFor(fixCurPage,idx);
+    if(!newText||newText===item.str){                // no change: drop any earlier edit of this word
+      if(prev){fixPending=fixPending.filter(e=>e!==prev);}
+      _fixMarkSpan(el,false);
+      _fixRefreshPending();
+      return;
+    }
     const conv=_toWinAnsi(newText);
     if(conv.bad.length){
       alert('This editor cannot save these characters: '+conv.bad.map(c=>'"'+c+'"').join(' ')+'\n\n'+
             'It supports Latin-script text (English, Spanish, French, German, Italian and similar), '+
             'including curly quotes, dashes and the euro sign. Symbols such as ₹ or non-Latin scripts '+
-            'are not supported yet. Try writing the text differently (for example "Rs." instead of ₹), '+
-            'or use a desktop PDF editor for this change.');
+            'are not supported yet. Try writing the text differently (for example "Rs." instead of ₹).');
+      setTimeout(()=>_fixOpenEditor(idx,newText),0);  // keep the typed text so it can be fixed
       return;
     }
-
-    // Phase 2: precise overflow warning based on character ratio to the extracted width
-    // (visual-width approximation — proper font-metrics reflow is a Phase 3 item)
     const ratio=newText.length/Math.max(item.str.length,1);
     if(ratio>1.15){
       const pct=Math.round((ratio-1)*100);
       if(!confirm(
         `The replacement is about ${pct}% longer than the original text.\n\n`+
-        `Original: "${item.str}"\n`+
-        `New:      "${newText}"\n\n`+
-        `This may overflow the available space or overlap adjacent text in the final PDF. `+
-        `Continue anyway?`
-      )){return;}
+        `Original: "${item.str}"\nNew: "${newText}"\n\n`+
+        `This may overflow the available space or overlap adjacent text in the final PDF. Continue anyway?`
+      )){
+        setTimeout(()=>_fixOpenEditor(idx,newText),0);
+        return;
+      }
     }
-
-    item.newText=conv.out;
-    el.style.background='rgba(200,67,31,0.08)';
-    el.style.outline='1px dashed #c8431f';
-    el.title=`Changed: "${item.str}" → "${newText}"`;
-    fixEditedCount++;
-    document.getElementById('fix-editcount').textContent=
-      `${fixEditedCount} edit${fixEditedCount===1?'':'s'} pending — click Download when done`;
+    if(prev)fixPending=fixPending.filter(e=>e!==prev);
+    // occ = which occurrence of this exact text on the page this is (0-based), so only this word changes
+    const occ=fixTextItems.slice(0,idx).filter(t=>t.str===item.str).length;
+    fixPending.push({page:fixCurPage,idx,occ,target:item.str,replacement:conv.out,shown:newText,done:false});
+    _fixMarkSpan(el,true,`"${item.str}" → "${newText}"`);
+    _fixRefreshPending();
   };
   input.addEventListener('blur',commit);
   input.addEventListener('keydown',e=>{
     if(e.key==='Enter'){e.preventDefault();input.blur();}
-    if(e.key==='Escape'){el.innerHTML='';}
+    if(e.key==='Escape'){input.removeEventListener('blur',commit);el.innerHTML='';_fixMarkSpan(el,!!_fixPendingFor(fixCurPage,idx),'');}
   });
+}
+
+function _fixRefreshPending(){
+  const box=document.getElementById('fix-editcount');
+  box.innerHTML='';
+  if(!fixPending.length){return;}
+  const pages=new Set(fixPending.map(e=>e.page)).size;
+  const head=document.createElement('div');
+  head.textContent=`${fixPending.length} pending change${fixPending.length===1?'':'s'} on ${pages} page${pages===1?'':'s'}. `+
+                   'Remove any change you do not want, then click Download.';
+  box.appendChild(head);
+  fixPending.slice().sort((a,b)=>a.page-b.page||a.idx-b.idx).forEach(e=>{
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;gap:8px;align-items:center;margin:4px 0;font-size:14px';
+    const t=document.createElement('span');
+    t.textContent=`Page ${e.page}: "${e.target}" → "${e.shown}"`;
+    const rm=document.createElement('button');
+    rm.textContent='Remove';
+    rm.onclick=()=>_fixRemovePending(e);
+    row.appendChild(t);row.appendChild(rm);
+    box.appendChild(row);
+  });
+}
+
+function _fixRemovePending(e){
+  fixPending=fixPending.filter(x=>x!==e);
+  if(e.page===fixCurPage){
+    const span=document.querySelector(`.fix-item[data-idx="${e.idx}"]`);
+    if(span)_fixMarkSpan(span,false);
+  }
+  _fixRefreshPending();
+}
+
+// Apply one edit to one content-stream string. Only the occurrence ed.occ is changed.
+function _applyEdit(text,ed){
+  const tHex=_hex(ed.target), rHex=_hex(ed.replacement);
+  let n=-1;
+  text=text.replace(new RegExp('<\\s*'+tHex+'\\s*>\\s*Tj','gi'),m=>{
+    n++; if(n!==ed.occ)return m; ed.done=true; return `<${rHex}> Tj`;});
+  const litEsc=_reEsc(_escLit(ed.target));
+  n=-1;
+  text=text.replace(new RegExp('\\('+litEsc+'\\)\\s*Tj','g'),m=>{
+    n++; if(n!==ed.occ)return m; ed.done=true; return '('+_escLit(ed.replacement)+') Tj';});
+  let seen=-1;
+  for(const arr of _findAllTjArrays(text)){
+    if(arr.concatText!==ed.target)continue;
+    seen++;
+    if(seen!==ed.occ)continue;
+    text=text.slice(0,arr.startIndex)+'[('+_escLit(ed.replacement)+')] TJ'+text.slice(arr.endIndex);
+    ed.done=true;
+    break;
+  }
+  return text;
 }
 
 async function fixDownload(){
   try{
-    // Gather all pending edits across all pages — we need to re-extract per page
-    // Build list: {targetText, replacementText}
-    const edits=[];
-    for(const it of fixTextItems){
-      if(it.newText && it.newText!==it.str){edits.push({target:it.str,replacement:it.newText});}
-    }
-    if(!edits.length){setStatus('fix','No edits made yet — click a word to edit it first','err');return;}
-
-    setStatus('fix','Applying edits…');
-    // Load pdf-lib document
+    if(!fixPending.length){setStatus('fix','No changes yet — click a word to edit it first','err');return;}
+    setStatus('fix','Applying changes…');
     const {PDFDocument:PDoc}=PDFLib;
     const outDoc=await PDoc.load(fixSrcBytes.slice(0));
     const PDFName=PDFLib.PDFName;
+    fixPending.forEach(e=>{e.done=false;});
 
-    let applied=0;
     for(let pi=0;pi<outDoc.getPageCount();pi++){
+      const edits=fixPending.filter(e=>e.page===pi+1);   // each page only gets its own edits
+      if(!edits.length)continue;
       const page=outDoc.getPage(pi);
       const contentsObj=page.node.normalizedEntries().Contents;
       if(!contentsObj)continue;
@@ -856,46 +936,36 @@ async function fixDownload(){
         let text='';
         for(let i=0;i<decoded.length;i++)text+=String.fromCharCode(decoded[i]);
         const original=text;
-
-        // Phase 1 pass: simple Tj operators (literal and hex strings)
-        for(const ed of edits){
-          const tHex=_hex(ed.target), rHex=_hex(ed.replacement);
-          text=text.replace(new RegExp('<\\s*'+tHex+'\\s*>\\s*Tj','gi'),`<${rHex}> Tj`);
-          const litEsc=_reEsc(_escLit(ed.target));
-          text=text.replace(new RegExp('\\('+litEsc+'\\)\\s*Tj','g'),'('+_escLit(ed.replacement)+') Tj');
-        }
-        // Phase 2 pass: TJ arrays with kerning — [(part) kern (part) ...] TJ
-        // Match on concatenated text, replace whole block with simple [(replacement)] TJ
-        let changed=true;
-        while(changed){
-          changed=false;
-          const arrays=_findAllTjArrays(text);
-          for(const arr of arrays){
-            for(const ed of edits){
-              if(arr.concatText===ed.target){
-                const rep='[('+_escLit(ed.replacement)+')] TJ';
-                text=text.slice(0,arr.startIndex)+rep+text.slice(arr.endIndex);
-                changed=true; break;
-              }
-            }
-            if(changed)break;
-          }
-        }
+        for(const ed of edits){text=_applyEdit(text,ed);}
         if(text===original)continue;
 
-        // Rebuild bytes
         const newBytes=new Uint8Array(text.length);
         for(let i=0;i<text.length;i++)newBytes[i]=text.charCodeAt(i)&0xff;
         const finalBytes=isFlate?pako.deflate(newBytes):newBytes;
         streamObj.contents=finalBytes;
         streamObj.dict.set(PDFName.of('Length'),outDoc.context.obj(finalBytes.length));
-        applied++;
       }
     }
 
+    const notApplied=fixPending.filter(e=>!e.done);
+    const applied=fixPending.length-notApplied.length;
+    if(applied===0){
+      setStatus('fix',
+        `None of your ${fixPending.length} change(s) could be written into this PDF, so no file was downloaded. `+
+        'The text is probably drawn in a way this editor cannot rewrite (for example a scanned page with a hidden text layer). '+
+        'Use the Remove button to clear them.','err');
+      return;
+    }
     const outBytes=await outDoc.save({useObjectStreams:false});
     download(outBytes,'fixed.pdf');
-    setStatus('fix',`Done — ${applied} text region${applied===1?'':'s'} edited. Open the downloaded PDF to verify.`,'ok');
+    if(notApplied.length){
+      setStatus('fix',
+        `Downloaded, but ${notApplied.length} change(s) are NOT in the file: `+
+        notApplied.map(e=>'"'+e.target+'" (page '+e.page+')').join(', ')+
+        '. Remove them, or check the PDF type.','err');
+    }else{
+      setStatus('fix',`Done — ${applied} change(s) written. Open the downloaded PDF to verify.`,'ok');
+    }
   }catch(e){
     setStatus('fix','Error: '+e.message,'err');
     console.error(e);
